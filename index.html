@@ -3,33 +3,300 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Netula</title>
+    <title>Balloon Popping Game - Netula</title>
     <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
         body {
             display: flex;
+            flex-direction: column;
             justify-content: center;
             align-items: center;
             height: 100vh;
-            margin: 0;
-            background-color: white;
-            animation: changeColor 10s infinite;
+            background-color: #f0f0f0;
+            font-family: Arial, sans-serif;
         }
 
         h1 {
-            font-size: 3em;
-            text-align: center;
+            margin-bottom: 20px;
+            color: #333;
         }
 
-        @keyframes changeColor {
-            0% { background-color: red; }
-            25% { background-color: blue; }
-            50% { background-color: green; }
-            75% { background-color: yellow; }
-            100% { background-color: purple; }
+        #gameContainer {
+            position: relative;
+            width: 90vw;
+            height: 80vh;
+            max-width: 1200px;
+            max-height: 800px;
+            border: 3px solid #333;
+            background: linear-gradient(180deg, #87CEEB 0%, #E0F6FF 100%);
+            cursor: crosshair;
+            overflow: hidden;
+        }
+
+        #score {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            font-weight: bold;
+            color: rgba(255, 255, 255, 0.8);
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .balloon {
+            position: absolute;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .balloon-circle {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #ff6b6b, #ff0000);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            transition: transform 0.1s;
+        }
+
+        .balloon:hover .balloon-circle {
+            transform: scale(1.1);
+        }
+
+        .name-balloon {
+            position: absolute;
+            cursor: pointer;
+            user-select: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .name-balloon-circle {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #FFD700, #FFA500);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3), 0 0 20px rgba(255, 215, 0, 0.6);
+            transition: transform 0.1s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            color: #fff;
+            font-size: 12px;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            padding: 5px;
+            animation: glow 1.5s ease-in-out infinite;
+        }
+
+        @keyframes glow {
+            0%, 100% {
+                box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3), 0 0 20px rgba(255, 215, 0, 0.6);
+            }
+            50% {
+                box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3), 0 0 30px rgba(255, 215, 0, 0.9);
+            }
+        }
+
+        .name-balloon:hover .name-balloon-circle {
+            transform: scale(1.1);
+        }
+
+        #scoreDisplay {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 32px;
+            font-weight: bold;
+            color: #333;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 15px 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            z-index: 5;
         }
     </style>
 </head>
 <body>
-    <h1>Netula Sravanth Kumar</h1>
+    <h1>🎈 Balloon Popper Game 🎈</h1>
+    <div id="gameContainer">
+        <div id="score"></div>
+        <div id="scoreDisplay">Score: 0</div>
+    </div>
+
+    <script>
+        const gameContainer = document.getElementById('gameContainer');
+        const scoreElement = document.getElementById('scoreDisplay');
+        let score = 0;
+        let balloons = [];
+        let balloonId = 0;
+        const USERNAME = 'SravanthNetula';
+
+        class Balloon {
+            constructor() {
+                this.id = balloonId++;
+                this.radius = Math.random() * 30 + 20;
+                this.x = Math.random() * (gameContainer.clientWidth - this.radius * 2) + this.radius;
+                this.y = gameContainer.clientHeight + this.radius;
+                this.speedY = Math.random() * 2 + 0.5;
+                this.speedX = (Math.random() - 0.5) * 1;
+                this.element = document.createElement('div');
+                this.element.className = 'balloon';
+                this.element.style.width = this.radius * 2 + 'px';
+                this.element.style.height = this.radius * 2 + 'px';
+                this.element.style.left = this.x + 'px';
+                this.element.style.top = this.y + 'px';
+                this.element.innerHTML = '<div class="balloon-circle"></div>';
+                this.element.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.pop();
+                });
+                
+                // Add long-press event
+                this.setupLongPress();
+                
+                gameContainer.appendChild(this.element);
+            }
+
+            setupLongPress() {
+                let longPressTimer;
+                const longPressDuration = 500; // 500ms for long press
+
+                this.element.addEventListener('mousedown', () => {
+                    longPressTimer = setTimeout(() => {
+                        this.createNameBalloon();
+                    }, longPressDuration);
+                });
+
+                this.element.addEventListener('mouseup', () => {
+                    clearTimeout(longPressTimer);
+                });
+
+                this.element.addEventListener('mouseleave', () => {
+                    clearTimeout(longPressTimer);
+                });
+
+                // Touch support for mobile
+                this.element.addEventListener('touchstart', () => {
+                    longPressTimer = setTimeout(() => {
+                        this.createNameBalloon();
+                    }, longPressDuration);
+                });
+
+                this.element.addEventListener('touchend', () => {
+                    clearTimeout(longPressTimer);
+                });
+            }
+
+            createNameBalloon() {
+                // Create a new name balloon at this balloon's position
+                const nameBalloon = new NameBalloon(this.x, this.y);
+                balloons.push(nameBalloon);
+            }
+
+            update() {
+                this.y -= this.speedY;
+                this.x += this.speedX;
+
+                if (this.x < this.radius) this.x = this.radius;
+                if (this.x > gameContainer.clientWidth - this.radius) {
+                    this.x = gameContainer.clientWidth - this.radius;
+                }
+
+                this.element.style.left = this.x + 'px';
+                this.element.style.top = this.y + 'px';
+            }
+
+            pop() {
+                score += 2;
+                scoreElement.textContent = 'Score: ' + score;
+                this.element.remove();
+                balloons = balloons.filter(b => b.id !== this.id);
+            }
+
+            isOffScreen() {
+                return this.y + this.radius < 0;
+            }
+        }
+
+        class NameBalloon {
+            constructor(startX, startY) {
+                this.id = balloonId++;
+                this.radius = 40;
+                this.x = startX;
+                this.y = startY;
+                this.speedY = Math.random() * 2 + 2; // Faster upward movement
+                this.speedX = (Math.random() - 0.5) * 1.5;
+                this.element = document.createElement('div');
+                this.element.className = 'name-balloon';
+                this.element.style.width = this.radius * 2 + 'px';
+                this.element.style.height = this.radius * 2 + 'px';
+                this.element.style.left = this.x + 'px';
+                this.element.style.top = this.y + 'px';
+                this.element.innerHTML = `<div class="name-balloon-circle">${USERNAME}</div>`;
+                this.element.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.pop();
+                });
+                gameContainer.appendChild(this.element);
+            }
+
+            update() {
+                this.y -= this.speedY;
+                this.x += this.speedX;
+
+                if (this.x < this.radius) this.x = this.radius;
+                if (this.x > gameContainer.clientWidth - this.radius) {
+                    this.x = gameContainer.clientWidth - this.radius;
+                }
+
+                this.element.style.left = this.x + 'px';
+                this.element.style.top = this.y + 'px';
+            }
+
+            pop() {
+                score += 5;
+                scoreElement.textContent = 'Score: ' + score;
+                this.element.remove();
+                balloons = balloons.filter(b => b.id !== this.id);
+            }
+
+            isOffScreen() {
+                return this.y + this.radius < 0;
+            }
+        }
+
+        function animate() {
+            balloons.forEach((balloon, index) => {
+                balloon.update();
+                if (balloon.isOffScreen()) {
+                    balloon.element.remove();
+                    balloons.splice(index, 1);
+                }
+            });
+            requestAnimationFrame(animate);
+        }
+
+        function spawnBalloon() {
+            balloons.push(new Balloon());
+        }
+
+        setInterval(spawnBalloon, 800);
+        animate();
+
+        window.addEventListener('resize', () => {
+            // Handle window resize if needed
+        });
+    </script>
 </body>
 </html>
